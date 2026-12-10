@@ -1,0 +1,17 @@
+# Secrets & credentials (NEVER commit!)
+*.json
+*.b64
+*_B64.txt
+*_secret*.txt
+.env
+.env.*
+
+# Runtime / profile / temp outputs
+pw_profile/
+out/
+downloads/
+debug/
+__pycache__/
+*.pyc
+.venv/
+venv/

@@ -1,0 +1,76 @@
+name: Daily Kalodata TikTok Shop VN Sync (08:00 GMT+7)
+
+on:
+  schedule:
+    # 01:00 UTC = 08:00 AM Asia/Ho_Chi_Minh (GMT+7) every day
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      export_limit:
+        description: 'So dong Top xuat moi tab co dialog (mac dinh 20 de tiet kiem quota, nhap 100 de giong ban 08/12)'
+        required: false
+        default: '20'
+        type: string
+      include_7d_tabs:
+        description: 'Co xuat them 2 tab Brands_7D & Categories_7D (du 8 tab giong ban 08/12)?'
+        required: false
+        default: true
+        type: boolean
+      force_recreate:
+        description: 'Tao file moi ngay ca khi ngay do da co tren Drive?'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kalodata-tiktok-daily-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-tiktok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Run Kalodata TikTok Shop VN Daily Sync
+        env:
+          KALODATA_STORAGE_STATE_B64: ${{ secrets.KALODATA_STORAGE_STATE_B64 }}
+          GOOGLE_SERVICE_ACCOUNT_B64: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_B64 }}
+          GOOGLE_OAUTH_TOKEN_B64: ${{ secrets.GOOGLE_OAUTH_TOKEN_B64 }}
+          DRIVE_FOLDER_ID: ${{ vars.DRIVE_FOLDER_ID || '1_dN1cXhArnbiCtnp-gfTNJYIWJmAmYnd' }}
+          EXPORT_LIMIT: ${{ github.event.inputs.export_limit || vars.EXPORT_LIMIT || '20' }}
+          INCLUDE_7D_TABS: ${{ inputs.include_7d_tabs == false && 'false' || 'true' }}
+          FORCE_RECREATE: ${{ inputs.force_recreate == true && 'true' || 'false' }}
+        run: |
+          python sync_kalodata_tiktok.py --out-dir out
+
+      - name: Upload debug artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kalodata-debug-${{ github.run_id }}
+          path: |
+            out/debug/
+            out/run_result.json
+          retention-days: 7
+          if-no-files-found: ignore
