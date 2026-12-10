@@ -1106,6 +1106,7 @@ def build_format_requests(sheet_map: dict[str, int], meta: dict[str, dict[str, A
 # ---------------------------------------------------------------------------
 
 def load_google_credentials():
+    import google.auth
     from google.auth.transport.requests import Request
     from google.oauth2 import credentials as oauth_creds
     from google.oauth2 import service_account
@@ -1117,7 +1118,7 @@ def load_google_credentials():
 
     sa_info = decode_json_secret("GOOGLE_SERVICE_ACCOUNT_B64", "GOOGLE_SERVICE_ACCOUNT_JSON")
     if sa_info:
-        print(f"[GOOGLE] Using Service Account: {sa_info.get('client_email', 'unknown')}", flush=True)
+        print(f"[GOOGLE] Using Service Account JSON: {sa_info.get('client_email', 'unknown')}", flush=True)
         return service_account.Credentials.from_service_account_info(sa_info, scopes=scopes)
 
     oauth_info = decode_json_secret("GOOGLE_OAUTH_TOKEN_B64", "GOOGLE_OAUTH_TOKEN_JSON")
@@ -1128,8 +1129,17 @@ def load_google_credentials():
             creds.refresh(Request())
         return creds
 
+    # Keyless Workload Identity Federation / Application Default Credentials (google-github-actions/auth)
+    if os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or os.getenv("CLOUDSDK_AUTH_ACCESS_TOKEN"):
+        print("[GOOGLE] Using Application Default Credentials (Workload Identity Federation)", flush=True)
+        creds, _ = google.auth.default(scopes=scopes)
+        if not creds.valid:
+            creds.refresh(Request())
+        return creds
+
     raise RuntimeError(
-        "Missing Google credentials. Set GOOGLE_SERVICE_ACCOUNT_B64 (recommended) or GOOGLE_OAUTH_TOKEN_B64."
+        "Missing Google credentials. Configure Workload Identity Federation (GOOGLE_APPLICATION_CREDENTIALS), "
+        "GOOGLE_SERVICE_ACCOUNT_B64, or GOOGLE_OAUTH_TOKEN_B64."
     )
 
 
