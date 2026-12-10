@@ -1,9 +1,10 @@
 name: Daily Kalodata TikTok Shop VN Sync (08:00 GMT+7)
 
 on:
-  schedule:
-    # 01:00 UTC = 08:00 AM Asia/Ho_Chi_Minh (GMT+7) every day
-    - cron: '0 1 * * *'
+  # Paused scheduled cron on GitHub's US runner because Kalodata triggers Global reCAPTCHA on US datacenter IPs.
+  # Re-enable `schedule:` only if switching `runs-on:` to a Vietnam self-hosted runner.
+  # schedule:
+  #   - cron: '0 1 * * *'
   workflow_dispatch:
     inputs:
       export_limit:
